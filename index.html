@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黄金矿工 - Gold Miner Deluxe</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-wrapper at-title" id="gameWrapper">
+    <header class="hud-bar">
+      <div class="hud-group">
+        <div class="hud-item" id="scoreItem">
+          <span class="hud-label" id="scoreLabel">当前金币</span>
+          <span class="hud-value money" id="scoreDisplay">$0</span>
+        </div>
+        <div class="hud-item" id="targetItem">
+          <span class="hud-label">目标金额</span>
+          <span class="hud-value target" id="targetDisplay">$650</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label" id="levelLabel">关卡</span>
+          <span class="hud-value" id="levelDisplay">1</span>
+        </div>
+        <div class="hud-item combo-badge hidden" id="comboBadge">
+          <span class="hud-label">连击</span>
+          <span class="hud-value combo" id="comboDisplay">x2</span>
+        </div>
+        <div class="hud-item fever-badge hidden" id="feverBadge">
+          <span class="hud-label">状态</span>
+          <span class="hud-value fever">🔥 狂热</span>
+        </div>
+        <div class="hud-item freeze-badge hidden" id="freezeBadge">
+          <span class="hud-label">冰封</span>
+          <span class="hud-value freeze" id="freezeTimerDisplay">8s</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-actions">
+        <div class="hud-item">
+          <span class="hud-label">剩余时间</span>
+          <span class="hud-value timer" id="timeDisplay">60s</span>
+        </div>
+        <button class="hud-btn finish-early-btn hidden" id="finishEarlyBtn" title="已达标，提前进入商店">
+          ⏩ 交卷
+        </button>
+        <button class="hud-btn freeze-btn" id="freezeBtn" title="时间冻结 8秒 (快捷键 F)">
+          ❄️ <span id="freezeCount">0</span>
+        </button>
+        <button class="hud-btn dynamite-btn" id="dynamiteBtn" title="使用炸药 (单人: ↑或W | 双人: 1P用W / 2P用↑)">
+          💣 <span id="dynamiteCount">1</span>
+        </button>
+        <button class="hud-btn" id="volumeBtn" title="音量设置">🎚️</button>
+        <button class="hud-btn" id="musicBtn" title="开关背景音乐">🎵</button>
+        <button class="hud-btn" id="soundBtn" title="开关音效">🔊</button>
+        <button class="hud-btn" id="fullscreenBtn" title="全屏游玩">⛶</button>
+        <button class="hud-btn" id="pauseBtn" title="暂停/继续 (快捷键 P)">⏸️</button>
+      </div>
+
+      <!-- Floating Volume & Preferences Popover -->
+      <div class="volume-popover hidden" id="volumePopover">
+        <label class="vol-row">
+          <span>🔊 音效</span>
+          <input type="range" id="sfxVolumeSlider" min="0" max="100" value="80" />
+          <strong id="sfxVolumeText">80%</strong>
+        </label>
+        <label class="vol-row">
+          <span>🎵 音乐</span>
+          <input type="range" id="bgmVolumeSlider" min="0" max="100" value="60" />
+          <strong id="bgmVolumeText">60%</strong>
+        </label>
+        <label class="vol-toggle-row">
+          <span>📳 屏幕震动</span>
+          <input type="checkbox" id="shakeToggle" checked />
+        </label>
+        <label class="vol-toggle-row">
+          <span>📐 瞄准角度刻度</span>
+          <input type="checkbox" id="aimScaleToggle" checked />
+        </label>
+      </div>
+    </header>
+
+    <!-- Target Progress Bar / PK Tug-of-War Bar / Bounty / Active Buffs -->
+    <div class="status-strip">
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <span class="progress-text" id="progressText">0%</span>
+      </div>
+
+      <div class="pk-score-bar hidden" id="pkScoreBar">
+        <span class="pk-label p1">1P <strong id="pkP1Score">$0</strong></span>
+        <div class="pk-track">
+          <div class="pk-fill-p1" id="pkBarP1"></div>
+        </div>
+        <span class="pk-label p2"><strong id="pkP2Score">$0</strong> 2P</span>
+      </div>
+
+      <div class="bounty-pill hidden" id="bountyBadge">
+        <span id="bountyText">📜 悬赏：-</span>
+      </div>
+
+      <div class="biome-trait-pill hidden" id="biomeTraitBadge">
+        <span id="biomeTraitText">☀️ 阳光矿洞</span>
+      </div>
+
+      <div class="buffs-bar hidden" id="buffsBar"></div>
+    </div>
+
+    <div class="canvas-container" id="canvasContainer">
+      <canvas id="gameCanvas" width="900" height="600"></canvas>
+
+      <!-- Achievement Toast -->
+      <div class="achievement-toast hidden" id="achievementToast">
+        <span class="toast-icon">🏆</span>
+        <div class="toast-text">
+          <strong id="toastTitle">解锁成就！</strong>
+          <span id="toastDesc">初露锋芒</span>
+        </div>
+      </div>
+
+      <!-- New Record Floating Banner -->
+      <div class="record-banner hidden" id="recordBanner">🏆 刷新历史最高纪录！</div>
+
+      <!-- First-Screen Save Slot Select Overlay -->
+      <div class="overlay title-overlay" id="saveSelectOverlay">
+        <div class="modal-card save-select-card">
+          <span class="title-kicker">GOLD MINER DELUXE</span>
+          <h1>📂 选择存档位</h1>
+          <p class="subtitle">3 份独立本地存档互不干扰（各自保存关卡进度、科技树、皮肤、按键与成就）</p>
+          <div class="save-slots-grid" id="saveSlotsGrid"></div>
+          <div class="save-select-footer">
+            <span>💡 每份存档独立保存在本地，支持改名、一键续玩、<code>.gmsave</code> 备份文件与 <code>GM3:</code> 继承码/JSON 互导</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dedicated Start Game Title Screen -->
+      <div class="overlay title-overlay hidden" id="startOverlay">
+        <div class="title-screen-card">
+          <div class="active-slot-bar">
+            <span>📂 当前存档：<strong id="activeSlotLabel">存档 1</strong></span>
+            <button class="slot-switch-btn" id="switchSaveSlotBtn">🔄 切换存档</button>
+          </div>
+          <div class="title-hero">
+            <div class="title-mascot" aria-hidden="true">
+              <canvas id="titleMascotCanvas" width="96" height="90"></canvas>
+            </div>
+            <div class="title-heading-group">
+              <span class="title-kicker">GOLD MINER DELUXE</span>
+              <h1>⛏️ 黄金矿工</h1>
+              <p class="subtitle">三大矿区 · 传送门与水晶Boss · 双人合作/PK · 独立存档</p>
+              <div class="title-stats-pill">
+                <span>🏆 最高纪录 <strong id="highScoreDisplay">$0</strong></span>
+                <span>·</span>
+                <span>🪙 累计淘金 <strong id="totalGoldDisplay">$0</strong></span>
+                <span>·</span>
+                <span>⭐ 成就 <strong id="achCountDisplay">0/12</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-selector five-grid" id="modeSelector">
+            <button class="mode-btn active" data-mode="classic">
+              <strong>🏆 单人闯关 <em class="mode-save-tag hidden" id="saveTag_classic">💾 有存档</em></strong>
+              <span>60秒冲刺目标，进店买神装与冻结</span>
+            </button>
+            <button class="mode-btn" data-mode="coop">
+              <strong>👥 双人合作 <em class="mode-save-tag hidden" id="saveTag_coop">💾 有存档</em></strong>
+              <span>同屏双矿工协作，各自独立连击与炸药</span>
+            </button>
+            <button class="mode-btn" data-mode="pk">
+              <strong>⚔️ 双人抢金 PK <em class="mode-save-tag hidden" id="saveTag_pk">💾 有存档</em></strong>
+              <span>60秒抢宝大战，同屏实时比拼得分</span>
+            </button>
+            <button class="mode-btn" data-mode="endless">
+              <strong>⏳ 淘金狂潮 <em class="mode-save-tag hidden" id="saveTag_endless">💾 有存档</em></strong>
+              <span>120秒极限挖矿，矿空自动刷新</span>
+            </button>
+            <button class="mode-btn" data-mode="daily">
+              <strong>📅 每日挑战 <em class="mode-save-tag hidden" id="saveTag_daily">💾 有存档</em></strong>
+              <span id="dailyBestTag">每日固定种子矿洞，90秒冲击极限！</span>
+            </button>
+          </div>
+
+          <div class="seed-bar" id="seedBar">
+            <span>🌱 自定义种子</span>
+            <input type="text" id="customSeedInput" maxlength="18" placeholder="留空随机 · 与好友输入同口令打同图" />
+            <button class="slot-mini-btn seed-rand-btn" id="randomSeedBtn">🎲 随机</button>
+          </div>
+
+          <div class="title-cta-wrap">
+            <button class="continue-hero-btn hidden" id="continueSaveBtn">
+              <span>▶ 继续上次进度</span>
+              <small id="continueSaveMeta">单人闯关 · 第 1 关 · $0</small>
+            </button>
+            <button class="primary-btn start-hero-btn" id="startBtn">▶ 开始游戏</button>
+          </div>
+
+          <div class="btn-row title-sub-nav">
+            <button class="accent-btn" id="levelSelectBtn">🗺️ 选择关卡</button>
+            <button class="secondary-btn" id="techBtn">🌳 科技树</button>
+            <button class="secondary-btn" id="skinsBtn">🎨 矿工皮肤</button>
+            <button class="secondary-btn" id="guideBtn">📖 物品图鉴</button>
+            <button class="secondary-btn" id="achievementsBtn">🏆 战绩与成就</button>
+            <button class="secondary-btn" id="keysBtn">⌨️ 按键</button>
+            <button class="secondary-btn" id="helpBtn">❓ 玩法</button>
+          </div>
+
+          <div class="title-controls-strip" id="controlsGuide">
+            <span id="controlsGuideText">操作：<kbd>空格</kbd>/<kbd>↓</kbd>/点击 发射 · <kbd>↑</kbd>/<kbd>W</kbd> 炸药 · <kbd>F</kbd> 冻结 · 双人 1P[<kbd>S</kbd>/<kbd>W</kbd>] 2P[<kbd>↓</kbd>/<kbd>↑</kbd>] · <kbd>P</kbd> 暂停</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Select Overlay -->
+      <div class="overlay hidden" id="levelSelectOverlay">
+        <div class="modal-card level-select-card">
+          <div class="level-select-header">
+            <div>
+              <h2>🗺️ 矿洞探险地图 · 选择关卡</h2>
+              <p class="level-select-sub">
+                单人与双人进度独立，需通过前一关才能解锁下一关 · 当前进度：<strong id="levelProgressText">0/12</strong>
+              </p>
+            </div>
+            <div class="biome-legend">
+              <span class="legend-tag sun">☀️ 阳光矿洞</span>
+              <span class="legend-tag lava">🌋 熔岩峡谷</span>
+              <span class="legend-tag ice">❄️ 月夜冰窟</span>
+            </div>
+          </div>
+
+          <div class="abyss-banner hidden" id="abyssRecordBanner">
+            <span>🔥 已解锁无尽深渊（最高纪录：第 <strong id="abyssBestLevel">13</strong> 关）</span>
+            <button class="primary-btn abyss-enter-btn" id="enterAbyssBtn">直达第 13 关 ➔</button>
+          </div>
+
+          <div class="level-mode-tabs" id="levelModeTabs">
+            <button class="level-tab-btn active" data-tab-mode="classic" id="tabClassicBtn">
+              🏆 单人闯关关卡
+            </button>
+            <button class="level-tab-btn" data-tab-mode="coop" id="tabCoopBtn">
+              👥 双人合作关卡
+            </button>
+          </div>
+
+          <div class="level-grid" id="levelGrid"></div>
+          <div class="btn-row">
+            <button class="secondary-btn" id="closeLevelSelectBtn">返回主菜单</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Skins Workshop Overlay -->
+      <div class="overlay hidden" id="skinsOverlay">
+        <div class="modal-card guide-card">
+          <h2>🎨 矿工工坊 · 双人独立外观皮肤</h2>
+          <p class="skins-sub">累计淘金总额达到里程碑即可免费解锁专属外观（当前累计：<strong id="skinsTotalGold">$0</strong>）</p>
+          <div class="level-mode-tabs">
+            <button class="level-tab-btn active" id="skinTabP1">🔵 1P 外观设置</button>
+            <button class="level-tab-btn" id="skinTabP2">🔴 2P 外观设置</button>
+          </div>
+          <div class="skins-preview-stage">
+            <div class="skins-preview-canvas-wrap">
+              <span class="skins-preview-badge" id="skinPreviewBadge">🔵 1P 实时预览</span>
+              <canvas id="skinPreviewCanvas" width="240" height="190"></canvas>
+            </div>
+            <div class="skins-preview-details">
+              <div class="preview-loadout-row">
+                <span class="preview-slot-tag">⛑️ 套装</span>
+                <strong id="previewHatName">经典矿工帽</strong>
+                <p id="previewHatDesc">经典安全帽与标准矿工背带装</p>
+              </div>
+              <div class="preview-loadout-row">
+                <span class="preview-slot-tag">🪝 钩爪</span>
+                <strong id="previewClawName">精钢钩爪</strong>
+                <p id="previewClawDesc">扎实麻绳配精钢双爪</p>
+              </div>
+              <div class="preview-actions-row">
+                <button class="secondary-btn preview-pose-btn" id="previewActionBtn">🎬 演示：摆动瞄准</button>
+              </div>
+              <div class="preview-lock-note hidden" id="skinPreviewLockNote">🔒 当前为未解锁试穿预览</div>
+            </div>
+          </div>
+          <div class="skins-section-title">⛑️ 矿工头盔与套装</div>
+          <div class="skins-grid" id="hatSkinsGrid"></div>
+          <div class="skins-section-title">🪝 钩爪与绳索特效</div>
+          <div class="skins-grid" id="clawSkinsGrid"></div>
+          <div class="btn-row">
+            <button class="primary-btn" id="closeSkinsBtn">穿戴并返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Miner Tech Tree Overlay -->
+      <div class="overlay hidden" id="techOverlay">
+        <div class="modal-card guide-card">
+          <h2>🌳 矿工科技树 · 永久升级</h2>
+          <p class="skins-sub">使用累计淘金兑换永久被动加成（可用余额：<strong id="techAvailableGold">$0</strong>）</p>
+          <div class="tech-grid" id="techGrid"></div>
+          <div class="btn-row">
+            <button class="primary-btn" id="closeTechBtn">返回主菜单</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Custom Key Bindings Overlay -->
+      <div class="overlay hidden" id="keysOverlay">
+        <div class="modal-card">
+          <h2>⌨️ 自定义快捷键</h2>
+          <p class="skins-sub">点击对应按钮后按下新按键即可完成绑定</p>
+          <div class="keys-list" id="keysList"></div>
+          <div class="btn-row">
+            <button class="secondary-btn" id="resetKeysBtn">恢复默认</button>
+            <button class="primary-btn" id="closeKeysBtn">完成返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guide / Encyclopedia Overlay -->
+      <div class="overlay hidden" id="guideOverlay">
+        <div class="modal-card guide-card">
+          <h2>📖 地下物品与机关图鉴</h2>
+          <p class="guide-sub">包含全部 20 种物品、捣蛋生物（偷金蝙蝠/吐丝蜘蛛）、矿区 Boss「巨型水晶母矿」及传送门机关</p>
+          <div class="guide-grid" id="guideGrid"></div>
+          <button class="primary-btn" id="closeGuideBtn">返回</button>
+        </div>
+      </div>
+
+      <!-- Achievements, Stats & Leaderboard Overlay -->
+      <div class="overlay hidden" id="achievementsOverlay">
+        <div class="modal-card guide-card">
+          <h2>🏆 矿工战绩、排行榜与成就</h2>
+          <div class="career-stats-bar" id="careerStatsBar"></div>
+          <div class="pk-stats-bar" id="pkStatsBar"></div>
+          <div class="leaderboard-section">
+            <h3>🏅 本地高分榜 (Top 5)</h3>
+            <div class="leaderboard-list" id="leaderboardList"></div>
+          </div>
+          <div class="achievements-grid" id="achievementsGrid"></div>
+          <div class="btn-row">
+            <button class="secondary-btn" id="exportSaveBtn">📤 导出存档</button>
+            <button class="secondary-btn" id="importSaveBtn">📥 导入存档</button>
+            <button class="danger-btn" id="resetSaveBtn">🗑️ 重置当前存档</button>
+            <button class="primary-btn" id="closeAchievementsBtn">返回</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Save Backup Export / Import Overlay -->
+      <div class="overlay hidden" id="saveTransferOverlay">
+        <div class="modal-card save-transfer-card">
+          <h2 id="saveTransferTitle">📤 导出存档备份</h2>
+          <p class="skins-sub" id="saveTransferDesc">默认生成紧凑继承码（GM3:...），也可切换为 JSON 格式</p>
+          <textarea class="save-transfer-textarea" id="saveTransferText" rows="6" spellcheck="false"></textarea>
+          <input type="file" id="saveImportFile" accept=".gmsave,.json,application/json,text/plain" class="hidden" />
+          <div class="save-transfer-status" id="saveTransferStatus"></div>
+          <div class="btn-row">
+            <button class="secondary-btn" id="toggleTransferFormatBtn">🔄 格式：继承码</button>
+            <button class="secondary-btn" id="copySaveJsonBtn">📋 复制文本</button>
+            <button class="accent-btn" id="downloadSaveJsonBtn">💾 下载 .gmsave</button>
+            <button class="secondary-btn hidden" id="pickImportFileBtn">📁 选择备份文件</button>
+            <button class="primary-btn hidden" id="confirmImportSaveBtn">✅ 确认导入覆盖</button>
+            <button class="secondary-btn" id="closeSaveTransferBtn">关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Roguelite 3-Choice Talent Draft Overlay -->
+      <div class="overlay hidden" id="talentOverlay">
+        <div class="modal-card talent-card">
+          <h2>✨ 矿工天赋 · 三选一强化</h2>
+          <p class="skins-sub">每突破 3 关触发一次局内构筑强化，本局全程生效！</p>
+          <div class="talent-grid" id="talentGrid"></div>
+        </div>
+      </div>
+
+      <!-- Quick Help / Rules Overlay -->
+      <div class="overlay hidden" id="helpOverlay">
+        <div class="modal-card guide-card">
+          <h2>❓ 玩法说明与矿区特性</h2>
+          <div class="help-grid">
+            <div class="help-box">
+              <strong>🎮 基础操作</strong>
+              <p>单人：<kbd>空格</kbd>/<kbd>↓</kbd>/点击屏幕发射钩爪，<kbd>W</kbd>/<kbd>↑</kbd> 炸药，<kbd>F</kbd> 冻结，<kbd>P</kbd> 暂停。</p>
+              <p>双人：1P 用 <kbd>S</kbd>/<kbd>W</kbd>，2P 用 <kbd>↓</kbd>/<kbd>↑</kbd>。</p>
+            </div>
+            <div class="help-box">
+              <strong>🗺️ 三大矿区环境特性</strong>
+              <p>☀️ 阳光矿洞：标准平衡节奏。<br/>🌋 熔岩峡谷：出钩+12%，金块与红宝石+10%。<br/>❄️ 月夜冰窟：冻结+2秒，蓝钻与水晶母矿+15%。</p>
+            </div>
+            <div class="help-box">
+              <strong>🌀 机关与特殊事件</strong>
+              <p>蓝色/紫色传送门互通；上升气流加速拉回；第4/8/12关巨型水晶母矿敲3次爆出满屏宝石；PK最后15秒刷新 $1500 决胜皇冠！</p>
+            </div>
+            <div class="help-box">
+              <strong>📂 独立多存档与备份</strong>
+              <p>3份存档彼此独立，主界面可随时切换、重命名或删除；支持导出/导入 JSON 备份防止浏览器清理丢档。</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="primary-btn" id="closeHelpBtn">我知道了</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div class="overlay hidden" id="pauseOverlay">
+        <div class="modal-card">
+          <h2>游戏已暂停</h2>
+          <p class="pause-star-guide" id="pauseStarGuide">⭐ 评星标准：-</p>
+          <div class="btn-row">
+            <button class="primary-btn" id="resumeBtn">▶ 继续游戏</button>
+            <button class="accent-btn" id="restartLevelBtn">🔄 重开本关</button>
+            <button class="secondary-btn" id="helpFromPauseBtn">❓ 玩法</button>
+            <button class="save-exit-btn" id="saveFromPauseBtn">💾 保存并返回主界面</button>
+            <button class="secondary-btn" id="restartFromPauseBtn">放弃本局</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vivid Web-Style Shop Overlay -->
+      <div class="overlay hidden" id="shopOverlay">
+        <div class="shop-stall-card">
+          <div class="shop-awning">
+            <div class="shop-sign">
+              <span class="sign-badge">🎉 第 <span id="clearedLevelNum">1</span> 关完成</span>
+              <h2>⚒️ 老矿工的补给集市</h2>
+            </div>
+          </div>
+
+          <div class="shop-body">
+            <div class="shop-clear-summary hidden" id="shopClearSummary"></div>
+            <div class="shop-top-row">
+              <div class="shopkeeper-stage">
+                <div class="shopkeeper-portrait" id="shopkeeperPortrait"></div>
+                <div class="shopkeeper-speech" id="shopkeeperQuote">“嘿！干得漂亮，挑点趁手的家伙再下井吧！”</div>
+              </div>
+
+              <div class="shop-wallet-panel">
+                <div class="wallet-pill">
+                  <span>💰 持有金币</span>
+                  <strong id="shopMoneyDisplay">$0</strong>
+                </div>
+                <div class="wallet-pill">
+                  <span>💣 炸药库存</span>
+                  <strong id="shopDynamiteDisplay">1</strong>
+                </div>
+                <div class="wallet-pill">
+                  <span>❄️ 冻结道具</span>
+                  <strong id="shopFreezeDisplay">0</strong>
+                </div>
+                <div class="wallet-pill target-pill">
+                  <span>🎯 下关目标</span>
+                  <strong id="nextTargetPreview">$1340</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="shop-equipped-bar hidden" id="shopEquippedBar"></div>
+
+            <div class="shop-shelf">
+              <div class="shop-items-row" id="shopItemsContainer"></div>
+              <div class="wooden-plank"></div>
+            </div>
+
+            <div class="shop-footer-actions">
+              <div class="shop-footer-left">
+                <button class="secondary-btn" id="refreshShopBtn">🔄 换一批货物 ($50)</button>
+                <button class="save-exit-btn" id="saveFromShopBtn">💾 保存并返回主界面</button>
+              </div>
+              <button class="primary-btn shop-next-btn" id="nextLevelBtn">背上行囊 · 进入第 <span id="nextLevelNum">2</span> 关 ➔</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level 12 Grand Victory Overlay -->
+      <div class="overlay hidden" id="victoryOverlay">
+        <div class="modal-card victory-card">
+          <h1>🏆 传奇矿工诞生！</h1>
+          <p class="subtitle">你已征服阳光矿洞、熔岩峡谷与月夜冰窟全部 12 大主线关卡！</p>
+          <div class="final-stats">
+            <div>挑战模式：<strong id="victoryMode">单人闯关</strong></div>
+            <div>当前累积金币：<strong id="victoryScore">$0</strong></div>
+            <div>本局最高连击：<strong id="victoryCombo">x0</strong></div>
+          </div>
+          <p class="victory-note">你可以带着当前金币和神装继续冲击第 13 关+ 无尽深渊，或保存进度返回主菜单！</p>
+          <div class="btn-row">
+            <button class="primary-btn" id="continueDeepBtn">🔥 继续挑战第 13 关+</button>
+            <button class="secondary-btn" id="victoryMenuBtn">💾 保存进度并返回主界面</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Over / PK Result Overlay -->
+      <div class="overlay hidden" id="gameOverOverlay">
+        <div class="modal-card">
+          <h2 id="gameOverTitle">😢 挑战失败</h2>
+          <p class="gameover-reason" id="gameOverReason">未能在规定时间内达到目标金额</p>
+          <div class="final-stats">
+            <div>游戏模式：<strong id="finalMode">单人闯关</strong></div>
+            <div>到达关卡 / 波次：<strong id="finalLevel">1</strong></div>
+            <div>最终金币：<strong id="finalScore">$0</strong></div>
+            <div id="coopBreakdownRow" class="hidden">双方战绩：<strong id="coopBreakdownText">1P $0 / 2P $0</strong></div>
+            <div>最高连击：<strong id="finalMaxCombo">0</strong></div>
+            <div>历史最高：<strong id="finalHighScore">$0</strong></div>
+          </div>
+          <div class="btn-row">
+            <button class="primary-btn" id="retryBtn">再来一局</button>
+            <button class="secondary-btn" id="openLevelsFromOverBtn">🗺️ 选择其他关卡</button>
+            <button class="secondary-btn" id="backToMenuBtn">返回主菜单</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- On-screen Touch / Quick Action Bar -->
+    <div class="touch-controls hidden" id="touchControls">
+      <button class="touch-btn p1-btn" id="touchP1Hook">⬇️ <span id="touchP1Label">发射钩爪</span></button>
+      <button class="touch-btn freeze-touch-btn" id="touchFreezeBtn">❄️ 冻结</button>
+      <button class="touch-btn bomb-btn" id="touchBombBtn">💣 炸药</button>
+      <button class="touch-btn p2-btn hidden" id="touchP2Hook">⬇️ 2P 发射</button>
+    </div>
+
+    <footer class="tips-bar">
+      <span>💡 提示：钩爪穿入蓝色传送门会从紫色门伸出！按 <kbd>F</kbd> 发动时间冻结，敲碎「巨型水晶母矿」可爆出满屏宝石！</span>
+    </footer>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
